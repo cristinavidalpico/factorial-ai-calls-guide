@@ -1,0 +1,690 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>AI Calls in the ATS</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Instrument+Sans:ital,wght@0,400;0,500;0,600;1,400&family=JetBrains+Mono:wght@500&display=swap">
+<style>
+  :root {
+    --bg: #F5F4F8; --surface: #FFFFFF; --surface-2: #ECEBF3; --ink: #15162B; --muted: #5B5D78; --line: #DDDCE8;
+    --accent: #E4553F; --accent-ink: #B93A27; --accent-soft: #FBE6E1;
+    --go: #1B8A6B; --go-soft: #DDF3EB; --hold: #A86A12; --hold-soft: #FBEFD9;
+    --panel: #1C1D33; --panel-ink: #F1F0F8; --panel-muted: #9FA1BF; --shot-bg: #EFEFF1;
+    --shadow: 0 1px 2px rgba(21,22,43,.06), 0 8px 24px -12px rgba(21,22,43,.18);
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #12131F; --surface: #1B1C2C; --surface-2: #232436; --ink: #EEEDF5; --muted: #A5A6BF; --line: #2E3046;
+      --accent: #F0705B; --accent-ink: #F58D7B; --accent-soft: #3A2320;
+      --go: #3CC29A; --go-soft: #143329; --hold: #E0A44A; --hold-soft: #3A2E15;
+      --panel: #0E0F1A; --panel-ink: #F1F0F8; --panel-muted: #9FA1BF; --shot-bg: #232436;
+      --shadow: 0 1px 2px rgba(0,0,0,.4), 0 8px 24px -12px rgba(0,0,0,.6);
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #12131F; --surface: #1B1C2C; --surface-2: #232436; --ink: #EEEDF5; --muted: #A5A6BF; --line: #2E3046;
+    --accent: #F0705B; --accent-ink: #F58D7B; --accent-soft: #3A2320;
+    --go: #3CC29A; --go-soft: #143329; --hold: #E0A44A; --hold-soft: #3A2E15;
+    --panel: #0E0F1A; --panel-ink: #F1F0F8; --panel-muted: #9FA1BF; --shot-bg: #232436;
+    --shadow: 0 1px 2px rgba(0,0,0,.4), 0 8px 24px -12px rgba(0,0,0,.6);
+    color-scheme: dark;
+  }
+
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font-family: "Instrument Sans", "Helvetica Neue", Arial, sans-serif; font-size: 16px; line-height: 1.5; -webkit-font-smoothing: antialiased; }
+  h1, h2, h3, h4 { font-family: "Bricolage Grotesque", "Instrument Sans", Arial, sans-serif; text-wrap: balance; margin: 0; line-height: 1.1; letter-spacing: -0.01em; }
+  p { margin: 0; }
+  img { max-width: 100%; display: block; }
+  .ui { font-family: "JetBrains Mono", ui-monospace, Menlo, monospace; font-size: .8em; font-weight: 500; white-space: nowrap; padding: .1em .45em; border-radius: 5px; background: var(--surface-2); border: 1px solid var(--line); color: var(--ink); }
+  .eyebrow { text-transform: uppercase; letter-spacing: .12em; font-size: .72rem; font-weight: 600; color: var(--muted); }
+
+  .topbar { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 20; background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); }
+  .topbar-inner { max-width: 1120px; margin: 0 auto; padding: 10px 20px; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: .9rem; }
+  .brand-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accent); }
+  .lang-switch { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; padding: 3px; background: var(--surface); }
+  .lang-switch button { appearance: none; border: 0; background: transparent; color: var(--muted); cursor: pointer; font: inherit; font-size: .8rem; font-weight: 600; padding: 4px 12px; border-radius: 999px; }
+  .lang-switch button[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
+  .lang-switch button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  .wrap { max-width: 1120px; margin: 0 auto; padding-inline: 20px; padding-block: 0 80px; }
+
+  .shot { display: grid; gap: 8px; min-width: 0; }
+  .shot .frame { border: 1px solid var(--line); border-radius: 14px; overflow: hidden; background: var(--shot-bg); box-shadow: var(--shadow); }
+  .shot img { width: 100%; height: auto; }
+  .shot figcaption { font-size: .85rem; color: var(--muted); }
+
+  /* Hero */
+  .hero { padding-block: 44px 28px; display: grid; gap: 24px; }
+  .hero-grid { display: grid; grid-template-columns: 1fr 1.1fr; gap: 32px; align-items: center; }
+  .hero h1 { font-size: clamp(2.2rem, 5vw, 3.4rem); font-weight: 800; }
+  .hero .lede { font-size: 1.1rem; color: var(--muted); max-width: 48ch; }
+
+  .flow-card { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 20px 24px; box-shadow: var(--shadow); }
+  .flow { display: flex; align-items: stretch; flex-wrap: wrap; row-gap: 14px; }
+  .node { display: flex; flex-direction: column; justify-content: center; gap: 4px; min-height: 64px; padding: 10px 14px; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--line); flex: 1 1 130px; min-width: 0; }
+  .node .k { font-size: .66rem; text-transform: uppercase; letter-spacing: .1em; color: var(--muted); font-weight: 600; }
+  .node .l { font-family: "Bricolage Grotesque", sans-serif; font-weight: 700; font-size: .98rem; line-height: 1.15; }
+  .node.call { background: var(--panel); color: var(--panel-ink); border-color: var(--panel); }
+  .node.call .k { color: var(--panel-muted); }
+  .node.call .wave { display: flex; gap: 3px; align-items: center; height: 14px; margin-top: 4px; }
+  .node.call .wave i { display: block; width: 3px; border-radius: 2px; background: var(--accent); height: var(--h); }
+  .arrow { flex: 0 0 auto; display: flex; align-items: center; padding: 0 6px; color: var(--muted); }
+  .arrow svg { width: 22px; height: 22px; }
+  .node.move { flex: 1 1 200px; background: var(--surface); gap: 8px; }
+  .node .src { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 4px; }
+  .node .src span { font-family: "JetBrains Mono", monospace; font-size: .66rem; font-weight: 500; padding: 1px 7px; border-radius: 999px; background: var(--surface); border: 1px solid var(--line); color: var(--muted); }
+  .node.call .src span { background: rgba(255,255,255,.06); border-color: rgba(255,255,255,.18); color: var(--panel-ink); }
+  .outcomes { display: flex; flex-direction: column; gap: 6px; }
+  .outcome { padding: 6px 10px; border-radius: 10px; display: flex; gap: 8px; align-items: center; border: 1px solid transparent; }
+  .outcome .badge { font-family: "JetBrains Mono", monospace; font-size: .66rem; font-weight: 500; padding: 2px 7px; border-radius: 999px; white-space: nowrap; }
+  .outcome.go { background: var(--go-soft); border-color: color-mix(in srgb, var(--go) 30%, transparent); }
+  .outcome.go .badge { background: var(--go); color: #fff; }
+  .outcome.hold { background: var(--hold-soft); border-color: color-mix(in srgb, var(--hold) 30%, transparent); }
+  .outcome.hold .badge { background: var(--hold); color: #fff; }
+  .outcome .l { font-weight: 600; font-size: .85rem; line-height: 1.2; }
+
+  .prereqs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+  .prereq { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; font-size: .9rem; }
+  .prereq svg { flex: 0 0 auto; width: 18px; height: 18px; color: var(--accent); margin-top: 2px; }
+
+  /* Steps */
+  .steps { display: grid; grid-template-columns: 210px 1fr; gap: 40px; align-items: start; padding-top: 36px; border-top: 1px solid var(--line); margin-top: 8px; }
+  .rail { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 64px); display: grid; gap: 4px; }
+  .rail .eyebrow { margin-bottom: 8px; }
+  .rail a { display: grid; grid-template-columns: 28px 1fr; gap: 10px; align-items: center; text-decoration: none; padding: 8px 10px; border-radius: 10px; color: var(--muted); font-size: .9rem; font-weight: 500; }
+  .rail a .n { font-family: "Bricolage Grotesque", sans-serif; font-weight: 800; font-size: .95rem; width: 28px; height: 28px; display: grid; place-items: center; border-radius: 8px; background: var(--surface-2); color: var(--ink); }
+  .rail a:hover, .rail a.active { background: var(--surface); color: var(--ink); }
+  .rail a.active .n { background: var(--accent); color: #fff; }
+  .rail a:focus-visible { outline: 2px solid var(--accent); }
+  .step-list { display: grid; gap: 60px; min-width: 0; }
+
+  .step { display: grid; gap: 18px; scroll-margin-top: 90px; min-width: 0; }
+  .step-head { display: grid; grid-template-columns: auto 1fr; gap: 16px; align-items: start; }
+  .step-head .big { font-family: "Bricolage Grotesque", sans-serif; font-weight: 800; font-size: 3rem; line-height: .9; color: var(--accent); font-variant-numeric: tabular-nums; }
+  .step-head h2 { font-size: clamp(1.5rem, 2.6vw, 2rem); font-weight: 700; }
+  .step-head .intro { color: var(--muted); margin-top: 6px; max-width: 60ch; }
+  .path { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: .85rem; color: var(--muted); }
+  .path .sep { opacity: .5; }
+
+  .shot-notes { display: grid; grid-template-columns: 1.2fr .8fr; gap: 18px; align-items: start; }
+  .notes { display: grid; gap: 10px; }
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 16px; display: grid; gap: 10px; align-content: start; min-width: 0; }
+  .card h3 { font-size: 1rem; font-weight: 700; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .card .desc { color: var(--muted); font-size: .9rem; }
+  ol.do { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; counter-reset: s; }
+  ol.do li { display: grid; grid-template-columns: 24px 1fr; gap: 10px; font-size: .95rem; counter-increment: s; align-items: start; }
+  ol.do li::before { content: counter(s); font-family: "Bricolage Grotesque", sans-serif; font-weight: 800; font-size: .8rem; width: 24px; height: 24px; display: grid; place-items: center; border-radius: 7px; background: var(--ink); color: var(--bg); }
+  .def { font-size: .92rem; color: var(--muted); padding: 0 2px; }
+  .def b { color: var(--ink); }
+  .key { font-size: .88rem; padding: 10px 12px; border-radius: 10px; background: var(--hold-soft); border-left: 3px solid var(--hold); }
+  .key b { color: var(--hold); }
+  .key.good { background: var(--go-soft); border-color: var(--go); }
+  .warn { display: grid; grid-template-columns: 22px 1fr; gap: 12px; align-items: start; padding: 14px 16px; border-radius: 12px; background: var(--accent-soft); border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent); font-size: .95rem; }
+  .warn svg { width: 22px; height: 22px; color: var(--accent-ink); }
+  .warn b { color: var(--accent-ink); }
+  .key.good b { color: var(--go); }
+  .seg { display: inline-flex; padding: 3px; border-radius: 8px; background: var(--surface-2); border: 1px solid var(--line); font-size: .76rem; font-weight: 500; }
+  .seg span { padding: 2px 9px; border-radius: 6px; color: var(--muted); }
+  .seg span.on { background: var(--surface); color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+
+  .tabstrip { display: flex; gap: 4px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  .tabstrip button { appearance: none; border: 0; background: transparent; cursor: pointer; font: inherit; font-size: .92rem; font-weight: 500; color: var(--muted); padding: 10px 14px; border-radius: 8px 8px 0 0; position: relative; }
+  .tabstrip button[aria-selected="true"] { color: var(--ink); background: var(--surface-2); font-weight: 600; }
+  .tabstrip button[aria-selected="true"]::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: var(--ink); }
+  .tabstrip button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+  .viewer { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 16px; display: grid; gap: 14px; }
+  .viewer .shot .frame { box-shadow: none; }
+  .viewer .shot-notes { grid-template-columns: 1.25fr .75fr; }
+
+  .tips { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .tips .card { gap: 8px; }
+  .tips h4 { font-size: .78rem; text-transform: uppercase; letter-spacing: .1em; font-weight: 700; }
+  .tips .yes h4 { color: var(--go); }
+  .tips .no h4 { color: var(--accent-ink); }
+  .tips ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+  .tips li { display: grid; grid-template-columns: 18px 1fr; gap: 8px; font-size: .92rem; align-items: start; }
+  .tips li svg { width: 18px; height: 18px; margin-top: 2px; }
+  .tips .yes li svg { color: var(--go); }
+  .tips .no li svg { color: var(--accent); }
+
+  .settings { display: grid; gap: 8px; }
+  .setting { display: grid; grid-template-columns: 1fr auto; gap: 12px; align-items: center; padding: 10px 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; font-size: .92rem; }
+  .setting .ui { flex: 0 0 auto; }
+
+  .ladder-card { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 18px; display: grid; gap: 14px; }
+  .ladder-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+  .ladder-head h3 { font-size: 1rem; }
+  .ladder-head .hint { font-size: .85rem; color: var(--muted); }
+  .ladder { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; align-items: end; }
+  .rung { appearance: none; border: 2px solid transparent; cursor: pointer; font: inherit; text-align: left; display: grid; gap: 10px; align-content: end; padding: 12px; border-radius: 12px; height: var(--h); color: var(--ink); background: var(--surface-2); transition: background .2s, border-color .2s; }
+  .rung .pill { display: inline-flex; align-items: center; gap: 8px; background: var(--surface); border: 1px solid var(--line); border-radius: 999px; padding: 5px 12px 5px 10px; font-weight: 600; font-size: .88rem; width: max-content; max-width: 100%; }
+  .rung .pill i { width: 9px; height: 9px; border-radius: 50%; background: var(--muted); flex: 0 0 auto; }
+  .rung .pill svg { width: 14px; height: 14px; color: var(--muted); flex: 0 0 auto; }
+  .rung .st { font-size: .7rem; font-weight: 600; text-transform: uppercase; letter-spacing: .08em; }
+  .rung.go { background: var(--go-soft); } .rung.go .pill i { background: var(--go); } .rung.go .st { color: var(--go); }
+  .rung.hold { background: var(--hold-soft); } .rung.hold .pill i { background: var(--hold); } .rung.hold .st { color: var(--hold); }
+  .rung.min { border-color: var(--accent); }
+  .rung.min .st::after { content: " · min"; color: var(--accent-ink); }
+  .rung:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .ladder-result { font-size: .92rem; padding: 10px 14px; border-radius: 10px; background: var(--accent-soft); }
+
+  .checklist { display: grid; grid-template-columns: 1fr; gap: 8px; }
+  .check { display: grid; grid-template-columns: 24px 1fr; gap: 12px; align-items: start; padding: 11px 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; cursor: pointer; font-size: .92rem; }
+  .check input { width: 18px; height: 18px; margin: 2px 0 0; accent-color: var(--go); cursor: pointer; }
+  .check:has(input:checked) { background: var(--go-soft); border-color: color-mix(in srgb, var(--go) 30%, transparent); }
+  .check:has(input:checked) span { text-decoration: line-through; color: var(--muted); }
+  .check input:focus-visible { outline: 2px solid var(--accent); }
+  .check-progress { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; gap: 12px; }
+  .bar { flex: 1; height: 6px; border-radius: 999px; background: var(--surface-2); overflow: hidden; }
+  .bar i { display: block; height: 100%; width: 0; background: var(--go); transition: width .25s; }
+  .count { font-family: "JetBrains Mono", monospace; font-size: .8rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+
+  .principles { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; }
+  .principle { padding: 16px; border-radius: 14px; background: var(--panel); color: var(--panel-ink); display: grid; gap: 8px; align-content: start; font-size: .95rem; font-weight: 600; }
+  .principle svg { width: 22px; height: 22px; color: var(--accent); }
+
+  .footnote { margin-top: 40px; padding-top: 20px; border-top: 1px solid var(--line); color: var(--muted); font-size: .85rem; max-width: 70ch; }
+
+  @media (max-width: 900px) {
+    .hero-grid, .shot-notes, .viewer .shot-notes { grid-template-columns: 1fr; }
+    .principles { grid-template-columns: 1fr 1fr; }
+    .prereqs { grid-template-columns: 1fr 1fr; }
+    .steps { grid-template-columns: 1fr; gap: 24px; }
+    .rail { position: static; display: flex; flex-wrap: wrap; gap: 6px; }
+    .rail .eyebrow { display: none; }
+    .rail a { grid-template-columns: 24px auto; padding: 6px 10px; background: var(--surface); border: 1px solid var(--line); }
+    .rail a .n { width: 24px; height: 24px; font-size: .85rem; }
+  }
+  @media (max-width: 640px) {
+    .prereqs, .tips, .principles { grid-template-columns: 1fr; }
+    .ladder { grid-template-columns: 1fr 1fr; }
+    .rung { height: auto !important; }
+    .flow { flex-direction: column; }
+    .arrow { transform: rotate(90deg); justify-content: center; padding: 0; height: 22px; }
+    .step-head .big { font-size: 2.2rem; }
+  }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="topbar-inner">
+    <div class="brand"><span class="brand-dot"></span><span data-t="brand"></span></div>
+    <div class="lang-switch" role="group" aria-label="Language / Idioma">
+      <button type="button" id="lang-en" data-lang="en" aria-pressed="true">EN</button>
+      <button type="button" id="lang-es" data-lang="es" aria-pressed="false">ES</button>
+    </div>
+  </div>
+</div>
+
+<main class="wrap" id="app"></main>
+
+<script>
+const ICON = {
+  arrow: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>',
+  check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>',
+  x: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>',
+  sparkle: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M12 7l3 5-3 5-3-5z"/></svg>',
+  person: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/></svg>',
+  megaphone: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1zM15 9a4 4 0 0 1 0 6M18 6a8 8 0 0 1 0 12"/></svg>',
+  ban: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="m5.6 5.6 12.8 12.8"/></svg>',
+  alert: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 2 20h20zM12 9v5M12 17.5v.5"/></svg>',
+  lock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>'
+};
+
+const IMG = {
+  hero: { src: 'img/01-info.png', w: 1600, h: 899 },
+  role: { src: 'img/02-rolecontext.png', w: 1600, h: 1085 },
+  comp: { src: 'img/03-competencies.png', w: 1600, h: 1452 },
+  signals: { src: 'img/04-signals.png', w: 1600, h: 1452 },
+  facts: { src: 'img/05-hardfacts.png', w: 1600, h: 1452 },
+  pipeline: { src: 'img/06-pipeline.png', w: 1600, h: 1085 },
+  agent: { src: 'img/07-aiagent.png', w: 1600, h: 1085 },
+  move: { src: 'img/08-aimovement.png', w: 1600, h: 899 }
+};
+
+const T = {
+  es: {
+    brand: 'Guía de uso · ATS de Factorial',
+    title: 'Llamadas de IA e Informes de IA',
+    lede: 'La IA evalúa cada candidatura con el CV y el formulario según los criterios del puesto, asigna una etiqueta de encaje y mueve de fase a quien alcanza el mínimo. La llamada de IA valida después lo que elijas del Role context y actualiza la etiqueta.',
+    heroCap: 'Tarjetas de candidato con estado de la llamada, etiqueta de encaje y grabación de la entrevista.',
+    flow: [
+      { k: 'Entrada', l: 'Candidatura' },
+      { k: 'Informe de IA', l: 'Primer informe y etiqueta de encaje', src: ['CV', 'Formulario', 'Role context'] },
+      { k: 'Movimiento automático', l: 'Mínimo configurable', move: true },
+      { k: 'Agente de IA', l: 'Llamada de IA', call: true, src: ['Competencies', 'Hard Facts', 'Signals'] },
+      { k: 'Informe de IA', l: 'Etiqueta de encaje actualizada' }
+    ],
+    outGo: { b: '≥ mínimo', l: 'Avanza a la siguiente fase' },
+    outHold: { b: '< mínimo', l: 'Revisión manual' },
+    prereqTitle: 'Antes de empezar',
+    prereqs: [
+      'Permiso para editar el job y sus fases.',
+      'IA del job activada (interruptor del banner superior).',
+      'Agente configurado en la pestaña <span class="ui">AI Agent</span> (paso 4).',
+      'El teléfono pasa a ser obligatorio en el formulario de candidatura.'
+    ],
+    railEyebrow: 'Pasos',
+    rail: ['Contexto del puesto', 'Movimiento automático', 'Añadir la llamada', 'Agente global', 'Checklist', 'Buen uso'],
+
+    s1: {
+      title: 'Define los criterios del puesto',
+      intro: 'Cuanto más explícitos y detallados sean los criterios, mejor entrevistará y evaluará One. Si son genéricos, los resultados serán más débiles.',
+      warn: '<b>Un criterio, una pestaña.</b> Decide dónde encaja cada criterio y añádelo solo ahí. «Mínimo dos años de experiencia» es medible, así que va en Hard Facts. No lo repitas como Signal.',
+      path: ['Recruitment', 'Job', 'Sections', 'Role context'],
+      tabs: [
+        { key: 'role', label: 'Role context', cap: 'Role context dentro de la configuración del job, con tres pestañas.',
+          steps: ['Abre el job y entra en <span class="ui">Role context</span>.', 'Activa el interruptor de IA del banner superior.', 'Rellena las tres pestañas en este orden: Competencies, Hard Facts, Signals.'],
+          key: 'role' },
+        { key: 'comp', label: 'Competencies', cap: 'Cada competencia lleva el selector Required / Nice to have.',
+          def: '<b>Qué es:</b> una capacidad que el candidato debe demostrar. La IA pregunta por ella en la entrevista y la puntúa.',
+          steps: ['Pulsa <span class="ui">Add</span>.', 'Escribe <b>título</b> y <b>descripción</b>. Ej.: «Gestión de proyectos».', 'Marca <b>Required</b> o <b>Nice to have</b>.'],
+          note: '<b>Required</b> pesa más en la evaluación.' },
+        { key: 'facts', label: 'Hard Facts', cap: 'Datos verificables agrupados por categoría, con título y condición.',
+          def: '<b>Qué es:</b> un requisito medible que se puede comprobar en una conversación: años de experiencia, certificaciones, herramientas, titulación, ubicación o disponibilidad.',
+          steps: ['Pulsa <span class="ui">Add</span> en la categoría que corresponda.', 'Escribe <b>título</b> y la <b>condición</b> que debe cumplir el candidato.', 'Marca <b>Required</b> o <b>Nice to have</b>.'],
+          note: '<b>Required</b> pesa más en la evaluación.' },
+        { key: 'signals', label: 'Signals', cap: 'Las señales se añaden como etiquetas desde el campo de texto.',
+          def: '<b>Qué es:</b> un indicio que matiza la evaluación. Positivo si suma (rasgos, experiencias, comportamientos deseables), negativo si alerta de un riesgo. No es un requisito.',
+          steps: ['Escribe la señal en <span class="ui">Add signal</span>.', 'Pulsa <span class="ui">Add</span>. Añade positivas y negativas.', 'Comprueba que ninguna sea un requisito encubierto.'],
+          note: 'Las señales matizan la evaluación. <b>No son requisitos.</b>' }
+      ],
+      yesTitle: 'Sí', yes: ['Criterios explícitos y detallados: qué buscas y por qué.', 'Medibles: «3 años con Figma», no «experiencia en diseño».', 'Revisa con el botón <span class="ui">Run test</span> antes de publicar.'],
+      noTitle: 'No', no: ['Criterios genéricos («buena actitud»): resultados débiles.', 'El mismo criterio en dos pestañas.', 'Criterios sensibles o discriminatorios.']
+    },
+
+    s2: {
+      title: 'Añade la llamada a una fase',
+      intro: 'La llamada se dispara cuando el candidato entra en la fase que elijas (en la captura, Screening).',
+      path: ['Job', 'Sections', 'Hiring pipeline'],
+      cap: 'Llamada «1st Call» en la fase Screening y su panel lateral: Run test, Call settings, Things to validate.',
+      steps: ['En la fase elegida, pulsa <span class="ui">Add AI call</span>.', 'En <span class="ui">Things to validate</span>, marca qué valida la llamada: Competencies, Hard facts, Signals. Mínimo una.', 'En <span class="ui">Call settings</span>, elige idioma y prefijo telefónico.', 'Pulsa <span class="ui">Test</span> en Run agent y escucha la llamada antes de publicar.', 'Guarda el job.']
+    },
+
+    s3: {
+      title: 'Configura el agente global',
+      intro: 'Una sola vez por empresa. Se aplica a todos los jobs con llamadas de IA.',
+      path: ['App store', 'Recruitment', 'Settings', 'AI Agent'],
+      cap: 'Pestaña AI Agent: créditos y tope mensual, comportamiento de la llamada, voz y calidad.',
+      settings: [
+        { ui: 'Agent name', t: 'Nombre con el que se presenta el agente.' },
+        { ui: 'Company presentation', t: 'Contexto sobre la empresa para que la IA responda cuando el candidato pregunte más.' },
+        { ui: 'Voice gender', t: 'Male, Female o Any.' },
+        { ui: 'Allowed calling hours', t: 'Franja horaria, en la zona del candidato.' },
+        { ui: 'Retries when no answer', t: 'Intentos máximos si no contesta.' },
+        { ui: 'Monthly hard cap', t: 'Tope de créditos al mes. Al llegar, deja de llamar.' }
+      ]
+    },
+
+    s4: {
+      title: 'Activa el movimiento automático',
+      intro: 'Tras el primer informe, los candidatos que alcanzan la etiqueta mínima pasan solos a la siguiente fase. El resto se queda para revisión manual.',
+      path: ['Job', 'Hiring pipeline', 'Fase', 'AI movement'],
+      cap: 'Un candidato Excellent fit pasa de New a AI Interview sin intervención.',
+      steps: ['En la fase, activa <span class="ui">AI movement</span>.', 'Elige la <span class="ui">Minimum match label</span>.', 'Guarda.', 'Revisa a mano los primeros resultados.'],
+      key: '<b>Empieza en Good match.</b> Pasan pocos: baja el mínimo. Pasan demasiados: súbelo o concreta los Required.',
+      ladderTitle: 'Etiquetas de encaje, de menor a mayor',
+      ladderHint: 'Pulsa una para fijarla como mínimo.',
+      labels: ['Potential match', 'Good match', 'High match', 'Excellent match'],
+      goSt: 'Avanza', holdSt: 'Revisión manual',
+      result: (min, go, hold) => `Mínimo <b>${min}</b>: ${go} avanzan; ${hold} ${hold.includes(' y ') ? 'quedan' : 'queda'} en revisión manual.`,
+      resultAll: (min) => `Mínimo <b>${min}</b>: todos los evaluados avanzan.`
+    },
+
+    s5: {
+      title: 'Checklist antes de publicar',
+      progress: (n, t) => `${n} de ${t}`,
+      items: ['Toggle de IA del job activado.', 'Role context relleno con precisión: cada competencia, dato y señal dice de forma explícita qué se busca.', 'Automatic movement activado con la etiqueta mínima.', 'AI call configurada en la fase que quieras.', 'Run test escuchado: comprueba que la IA entrevista como quieres y, si no, mejora las indicaciones del Role context.']
+    },
+
+
+    s7: {
+      title: 'Buen uso',
+      items: [
+        { i: 'person', t: 'La IA asiste. La decisión es humana.' },
+        { i: 'megaphone', t: 'Avisa al candidato de que le llamará una IA.' },
+        { i: 'ban', t: 'Sin criterios sensibles ni discriminatorios.' },
+        { i: 'lock', t: 'Los datos se usan solo para ese puesto.' },
+        { i: 'sparkle', t: 'Dale a la IA todo el contexto posible del puesto.' }
+      ]
+    },
+    footnote: 'Capturas del producto. Algunas etiquetas aparecen en inglés en la interfaz y se muestran tal cual.'
+  },
+
+  en: {
+    brand: 'How-to guide · Factorial ATS',
+    title: 'AI Calls & AI Reports',
+    lede: 'The AI evaluates every application from the CV and the form against the role criteria, assigns a match label, and moves whoever reaches the minimum to the next stage. The AI Call then validates what you choose from the Role context and updates the label.',
+    heroCap: 'Candidate cards with call status, match label, and the interview recording.',
+    flow: [
+      { k: 'Entry', l: 'Application' },
+      { k: 'AI Report', l: 'First report and match label', src: ['CV', 'Application form', 'Role context'] },
+      { k: 'Automatic movement', l: 'Configurable minimum', move: true },
+      { k: 'AI agent', l: 'AI Call', call: true, src: ['Competencies', 'Hard Facts', 'Signals'] },
+      { k: 'AI Report', l: 'Updated match label' }
+    ],
+    outGo: { b: '≥ minimum', l: 'Moves to the next stage' },
+    outHold: { b: '< minimum', l: 'Manual review' },
+    prereqTitle: 'Before you start',
+    prereqs: [
+      'Permission to edit the job and its stages.',
+      'AI enabled on the job (toggle in the top banner).',
+      'Agent configured in the <span class="ui">AI Agent</span> tab (step 4).',
+      'The phone number becomes required in the application form.'
+    ],
+    railEyebrow: 'Steps',
+    rail: ['Role context', 'AI movement', 'Add the call', 'Global agent', 'Checklist', 'Good use'],
+
+    s1: {
+      title: 'Define the role criteria',
+      intro: 'The more explicit and detailed the criteria, the better One interviews and evaluates. Generic criteria give weaker results.',
+      warn: '<b>One criterion, one tab.</b> Decide where each criterion belongs and add it there only. “At least two years of experience” is measurable, so it goes in Hard Facts. Don’t add it again as a Signal.',
+      path: ['Recruitment', 'Job', 'Sections', 'Role context'],
+      tabs: [
+        { key: 'role', label: 'Role context', cap: 'Role context inside the job settings, with three tabs.',
+          steps: ['Open the job and go to <span class="ui">Role context</span>.', 'Turn on the AI toggle in the top banner.', 'Fill in the three tabs in this order: Competencies, Hard Facts, Signals.'] },
+        { key: 'comp', label: 'Competencies', cap: 'Each competency carries the Required / Nice to have selector.',
+          def: '<b>What it is:</b> a capability the candidate must demonstrate. The AI asks about it in the interview and scores it.',
+          steps: ['Click <span class="ui">Add</span>.', 'Enter a <b>title</b> and <b>description</b>. E.g. “Project management”.', 'Mark <b>Required</b> or <b>Nice to have</b>.'],
+          note: '<b>Required</b> weighs more in the evaluation.' },
+        { key: 'facts', label: 'Hard Facts', cap: 'Verifiable facts grouped by category, each with a title and condition.',
+          def: '<b>What it is:</b> a measurable requirement that can be verified in a conversation: years of experience, certifications, tools, qualifications, location, or availability.',
+          steps: ['Click <span class="ui">Add</span> in the matching category.', 'Enter a <b>title</b> and the <b>condition</b> the candidate must meet.', 'Mark <b>Required</b> or <b>Nice to have</b>.'],
+          note: '<b>Required</b> weighs more in the evaluation.' },
+        { key: 'signals', label: 'Signals', cap: 'Signals are added as tags from the text field.',
+          def: '<b>What it is:</b> a hint that fine-tunes the evaluation. Positive if it adds value (desirable traits, experiences, behaviors), negative if it flags a risk. It is not a requirement.',
+          steps: ['Type the signal in <span class="ui">Add signal</span>.', 'Click <span class="ui">Add</span>. Add positive and negative ones.', 'Check none is a disguised requirement.'],
+          note: 'Signals fine-tune the evaluation. <b>They are not requirements.</b>' }
+      ],
+      yesTitle: 'Do', yes: ['Explicit, detailed criteria: what you want and why.', 'Measurable: “3 years with Figma”, not “design experience”.', 'Review with the <span class="ui">Run test</span> button before publishing.'],
+      noTitle: 'Don’t', no: ['Generic criteria (“good attitude”): weak results.', 'The same criterion in two tabs.', 'Sensitive or discriminatory criteria.']
+    },
+
+    s2: {
+      title: 'Add the call to a stage',
+      intro: 'The call triggers when the candidate enters the stage you choose (Screening in the screenshot).',
+      path: ['Job', 'Sections', 'Hiring pipeline'],
+      cap: '“1st Call” in the Screening stage and its side panel: Run test, Call settings, Things to validate.',
+      steps: ['In the chosen stage, click <span class="ui">Add AI call</span>.', 'In <span class="ui">Things to validate</span>, tick what the call validates: Competencies, Hard facts, Signals. At least one.', 'In <span class="ui">Call settings</span>, choose the language and phone prefix.', 'Click <span class="ui">Test</span> next to Run agent and listen to the call before publishing.', 'Save the job.']
+    },
+
+    s3: {
+      title: 'Configure the global agent',
+      intro: 'Once per company. Applies to every job with AI Calls.',
+      path: ['App store', 'Recruitment', 'Settings', 'AI Agent'],
+      cap: 'AI Agent tab: credits and monthly cap, call behavior, voice & quality.',
+      settings: [
+        { ui: 'Agent name', t: 'Name the agent introduces itself with.' },
+        { ui: 'Company presentation', t: 'Context about the company so the AI can answer when the candidate asks for more.' },
+        { ui: 'Voice gender', t: 'Male, Female, or Any.' },
+        { ui: 'Allowed calling hours', t: 'Time window, in the candidate’s timezone.' },
+        { ui: 'Retries when no answer', t: 'Max attempts when nobody picks up.' },
+        { ui: 'Monthly hard cap', t: 'Credit limit per month. Once reached, calls stop.' }
+      ]
+    },
+
+    s4: {
+      title: 'Turn on automatic movement',
+      intro: 'After the first report, candidates who reach the minimum label move to the next stage on their own. The rest stay for manual review.',
+      path: ['Job', 'Hiring pipeline', 'Stage', 'AI movement'],
+      cap: 'An Excellent fit candidate moves from New to AI Interview with no intervention.',
+      steps: ['In the stage, enable <span class="ui">AI movement</span>.', 'Choose the <span class="ui">Minimum match label</span>.', 'Save.', 'Review the first results by hand.'],
+      key: '<b>Start at Good match.</b> Too few advance: lower it. Too many: raise it or tighten the Required facts.',
+      ladderTitle: 'Match labels, lowest to highest',
+      ladderHint: 'Click one to set it as the minimum.',
+      labels: ['Potential match', 'Good match', 'High match', 'Excellent match'],
+      goSt: 'Advances', holdSt: 'Manual review',
+      result: (min, go, hold) => `Minimum <b>${min}</b>: ${go} advance; ${hold} ${hold.includes(' and ') ? 'stay' : 'stays'} in manual review.`,
+      resultAll: (min) => `Minimum <b>${min}</b>: everyone evaluated advances.`
+    },
+
+    s5: {
+      title: 'Checklist before publishing',
+      progress: (n, t) => `${n} of ${t}`,
+      items: ['AI toggle on for the job.', 'Role context filled in precisely: every competency, fact, and signal states explicitly what you are looking for.', 'Automatic movement enabled with the minimum label.', 'AI call configured in the stage you want.', 'Run test listened to: check the AI interviews the way you want and, if not, improve the guidance in the Role context.']
+    },
+
+
+    s7: {
+      title: 'Good use',
+      items: [
+        { i: 'person', t: 'The AI assists. The decision is human.' },
+        { i: 'megaphone', t: 'Tell candidates an AI will call them.' },
+        { i: 'ban', t: 'No sensitive or discriminatory criteria.' },
+        { i: 'lock', t: 'Data is used only for that role.' },
+        { i: 'sparkle', t: 'Give the AI all the context you can about the role.' }
+      ]
+    },
+    footnote: 'Product screenshots. Some labels appear in English in the interface and are shown as is.'
+  }
+};
+
+const list = (arr, fn) => arr.map(fn).join('');
+const path = (p) => `<div class="path">${p.map((x, i) => `${i ? '<span class="sep">›</span>' : ''}<span class="ui">${x}</span>`).join('')}</div>`;
+const steps = (arr) => `<ol class="do">${list(arr, (s) => `<li><span>${s}</span></li>`)}</ol>`;
+const seg = () => '<span class="seg"><span class="on">Required</span><span>Nice to have</span></span>';
+const shot = (img, cap, eager) => `
+  <figure class="shot">
+    <div class="frame"><img src="${img.src}" width="${img.w}" height="${img.h}" alt="${cap.replace(/"/g, '&quot;')}" ${eager ? 'fetchpriority="high"' : 'loading="lazy"'}></div>
+    <figcaption>${cap}</figcaption>
+  </figure>`;
+
+let lang = 'en';
+let minIdx = 1;
+let viewerKey = 'role';
+const checked = new Set();
+
+function render() {
+  const t = T[lang];
+  document.documentElement.lang = lang;
+  document.title = lang === 'es' ? 'Llamadas de IA en el ATS' : 'AI Calls in the ATS';
+  document.querySelector('[data-t="brand"]').textContent = t.brand;
+  document.querySelectorAll('.lang-switch button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.lang === lang)));
+
+  const ids = ['role-context', 'ai-movement', 'add-call', 'global-agent', 'checklist', 'good-use'];
+  const wave = '<div class="wave">' + [6, 10, 14, 8, 12, 5, 9, 13, 7, 11].map((h) => `<i style="--h:${h}px"></i>`).join('') + '</div>';
+  const head = (n, s) => `<div class="step-head"><span class="big">${n}</span><div><h2>${s.title}</h2>${s.intro ? `<p class="intro">${s.intro}</p>` : ''}</div></div>`;
+
+  document.getElementById('app').innerHTML = `
+    <header class="hero">
+      <div class="hero-grid">
+        <div style="display:grid;gap:16px">
+          <h1>${t.title}</h1>
+          <p class="lede">${t.lede}</p>
+        </div>
+        ${shot(IMG.hero, t.heroCap, true)}
+      </div>
+      <div class="flow-card">
+        <div class="flow">
+          ${t.flow.map((n, i) => `
+            ${i ? `<div class="arrow">${ICON.arrow}</div>` : ''}
+            <div class="node ${n.call ? 'call' : ''} ${n.move ? 'move' : ''}">
+              <span class="k">${n.k}</span><span class="l">${n.l}</span>
+              ${n.call ? wave : ''}
+              ${n.src ? `<div class="src">${n.src.map((x) => `<span>${x}</span>`).join('')}</div>` : ''}
+              ${n.move ? `<div class="outcomes">
+                <div class="outcome go"><span class="badge">${t.outGo.b}</span><span class="l">${t.outGo.l}</span></div>
+                <div class="outcome hold"><span class="badge">${t.outHold.b}</span><span class="l">${t.outHold.l}</span></div>
+              </div>` : ''}
+            </div>
+          `).join('')}
+        </div>
+      </div>
+      <div>
+        <span class="eyebrow">${t.prereqTitle}</span>
+        <div class="prereqs" style="margin-top:10px">${list(t.prereqs, (p) => `<div class="prereq">${ICON.check}<span>${p}</span></div>`)}</div>
+      </div>
+    </header>
+
+    <div class="steps">
+      <nav class="rail" aria-label="${t.railEyebrow}">
+        <span class="eyebrow">${t.railEyebrow}</span>
+        ${t.rail.map((r, i) => `<a href="#${ids[i]}" data-rail="${ids[i]}"><span class="n">${i + 1}</span><span>${r}</span></a>`).join('')}
+      </nav>
+
+      <div class="step-list">
+        <article class="step" id="${ids[0]}">
+          ${head(1, t.s1)}
+          ${path(t.s1.path)}
+          <div class="warn">${ICON.alert}<span>${t.s1.warn}</span></div>
+          <div class="viewer">
+            <div class="tabstrip" role="tablist" id="viewer-tabs">
+              ${t.s1.tabs.map((v) => `<button type="button" role="tab" data-key="${v.key}" aria-selected="${v.key === viewerKey}">${v.label}</button>`).join('')}
+            </div>
+            <div id="viewer-body"></div>
+          </div>
+          <div class="tips">
+            <div class="card yes"><h4>${t.s1.yesTitle}</h4><ul>${list(t.s1.yes, (d) => `<li>${ICON.check}<span>${d}</span></li>`)}</ul></div>
+            <div class="card no"><h4>${t.s1.noTitle}</h4><ul>${list(t.s1.no, (d) => `<li>${ICON.x}<span>${d}</span></li>`)}</ul></div>
+          </div>
+        </article>
+
+        <article class="step" id="${ids[1]}">
+          ${head(2, t.s4)}
+          ${path(t.s4.path)}
+          <div class="shot-notes">
+            ${shot(IMG.move, t.s4.cap)}
+            <div class="notes">
+              <div class="card">${steps(t.s4.steps)}</div>
+              <div class="key good">${t.s4.key}</div>
+            </div>
+          </div>
+          <div class="ladder-card">
+            <div class="ladder-head"><h3>${t.s4.ladderTitle}</h3><span class="hint">${t.s4.ladderHint}</span></div>
+            <div class="ladder" id="ladder"></div>
+            <div class="ladder-result" id="ladder-result"></div>
+          </div>
+        </article>
+
+        <article class="step" id="${ids[2]}">
+          ${head(3, t.s2)}
+          ${path(t.s2.path)}
+          <div class="shot-notes">
+            ${shot(IMG.pipeline, t.s2.cap)}
+            <div class="notes">
+              <div class="card">${steps(t.s2.steps)}</div>
+            </div>
+          </div>
+        </article>
+
+        <article class="step" id="${ids[3]}">
+          ${head(4, t.s3)}
+          ${path(t.s3.path)}
+          <div class="shot-notes">
+            ${shot(IMG.agent, t.s3.cap)}
+            <div class="settings">
+              ${list(t.s3.settings, (s) => `<div class="setting"><span>${s.t}</span><span class="ui">${s.ui}</span></div>`)}
+            </div>
+          </div>
+        </article>
+
+        <article class="step" id="${ids[4]}">
+          ${head(5, t.s5)}
+          <div>
+            <div class="check-progress"><div class="bar"><i id="check-bar"></i></div><span class="count" id="check-count"></span></div>
+            <div class="checklist">
+              ${t.s5.items.map((it, i) => `<label class="check"><input type="checkbox" id="check-${i}" data-idx="${i}" ${checked.has(i) ? 'checked' : ''}><span>${it}</span></label>`).join('')}
+            </div>
+          </div>
+        </article>
+
+        <article class="step" id="${ids[5]}">
+          ${head(6, t.s7)}
+          <div class="principles">${list(t.s7.items, (p) => `<div class="principle">${ICON[p.i]}<span>${p.t}</span></div>`)}</div>
+        </article>
+      </div>
+    </div>
+
+    <p class="footnote">${t.footnote}</p>
+  `;
+
+  renderViewer();
+  renderLadder();
+  renderChecks();
+  bindRail();
+}
+
+function renderViewer() {
+  const t = T[lang];
+  const tab = t.s1.tabs.find((v) => v.key === viewerKey);
+  document.getElementById('viewer-body').innerHTML = `
+    <div class="shot-notes">
+      ${shot(IMG[viewerKey], tab.cap, true)}
+      <div class="notes">
+        ${tab.def ? `<p class="def">${tab.def}</p>` : ''}
+        <div class="card">${steps(tab.steps)}${viewerKey === 'comp' || viewerKey === 'facts' ? seg() : ''}</div>
+        ${tab.note ? `<div class="key">${tab.note}</div>` : ''}
+      </div>
+    </div>`;
+  document.querySelectorAll('#viewer-tabs button').forEach((b) => {
+    b.setAttribute('aria-selected', String(b.dataset.key === viewerKey));
+    b.onclick = () => { viewerKey = b.dataset.key; renderViewer(); };
+  });
+}
+
+function renderLadder() {
+  const t = T[lang];
+  const heights = [92, 110, 128, 146];
+  const el = document.getElementById('ladder');
+  el.innerHTML = t.s4.labels.map((l, i) => {
+    const go = i >= minIdx;
+    return `<button type="button" class="rung ${go ? 'go' : 'hold'} ${i === minIdx ? 'min' : ''}" style="--h:${heights[i]}px" data-idx="${i}" aria-pressed="${i === minIdx}">
+      <span class="pill">${ICON.sparkle}<i></i>${l}</span><span class="st">${go ? t.s4.goSt : t.s4.holdSt}</span></button>`;
+  }).join('');
+  el.querySelectorAll('.rung').forEach((b) => b.addEventListener('click', () => { minIdx = Number(b.dataset.idx); renderLadder(); }));
+  const joiner = lang === 'es' ? ' y ' : ' and ';
+  const join = (arr) => arr.length > 1 ? arr.slice(0, -1).join(', ') + joiner + arr[arr.length - 1] : arr[0];
+  const goL = t.s4.labels.slice(minIdx), holdL = t.s4.labels.slice(0, minIdx);
+  document.getElementById('ladder-result').innerHTML = holdL.length
+    ? t.s4.result(t.s4.labels[minIdx], join(goL), join(holdL))
+    : t.s4.resultAll(t.s4.labels[minIdx]);
+}
+
+function renderChecks() {
+  const t = T[lang];
+  const inputs = document.querySelectorAll('.check input');
+  const update = () => {
+    const n = checked.size, total = inputs.length;
+    document.getElementById('check-bar').style.width = (n / total * 100) + '%';
+    document.getElementById('check-count').textContent = t.s5.progress(n, total);
+  };
+  inputs.forEach((inp) => inp.addEventListener('change', () => {
+    const i = Number(inp.dataset.idx);
+    if (inp.checked) checked.add(i); else checked.delete(i);
+    update();
+  }));
+  update();
+}
+
+function bindRail() {
+  const links = document.querySelectorAll('[data-rail]');
+  const sections = [...document.querySelectorAll('.step')];
+  if (!('IntersectionObserver' in window)) return;
+  const io = new IntersectionObserver((entries) => {
+    entries.forEach((e) => {
+      if (e.isIntersecting) links.forEach((l) => l.classList.toggle('active', l.dataset.rail === e.target.id));
+    });
+  }, { rootMargin: '-30% 0px -60% 0px' });
+  sections.forEach((s) => io.observe(s));
+}
+
+document.querySelectorAll('.lang-switch button').forEach((b) => b.addEventListener('click', () => {
+  lang = b.dataset.lang;
+  try { localStorage.setItem('ai-calls-guide-lang', lang); } catch (e) {}
+  render();
+}));
+
+try { const saved = localStorage.getItem('ai-calls-guide-lang'); if (saved === 'en' || saved === 'es') lang = saved; } catch (e) {}
+render();
+</script>
+
+</body>
+</html>
